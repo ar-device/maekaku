@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<!-- このファイルは 作成用/build_public.js で作ったもの。直すときは Sales.html / Customer.html を直して作り直す -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>ご契約内容の確認</title>
+<style>
+  :root {
+    --bg: #f3f5f8; --card: #fff; --text: #1f2328; --muted: #5f6b7a; --line: #d3d9e0;
+    --accent: #1d5fa8; --accent-dark: #164a84; --accent-soft: #e8f0fa; --error: #c5221f; --ok: #188038; --ok-soft: #e6f4ea;
+    --ng: #b3261e; --ng-soft: #fce8e6; --warn-soft: #fef7e0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Meiryo", sans-serif;
+    font-size: 16px; line-height: 1.6; padding-bottom: 64px;
+  }
+  header { background: var(--accent); color: #fff; padding: 16px; }
+  header h1 { margin: 0; font-size: 19px; }
+  header p { margin: 2px 0 0; font-size: 13px; opacity: .9; min-height: 1.3em; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px; }
+  section { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px;
+            box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  section h2 { font-size: 17px; margin: 0 0 4px; color: var(--accent-dark); }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
+  .req::after { content: "必須"; margin-left: 6px; font-size: 11px; font-weight: 600; border-radius: 4px; padding: 1px 5px;
+                vertical-align: 1px; color: #fff; background: var(--error); }
+  .opt { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 4px; }
+  input, textarea {
+    width: 100%; font: inherit; font-size: 16px; /* iOSのズーム防止 */
+    padding: 11px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--text);
+  }
+  textarea { resize: vertical; }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  input.invalid { border-color: var(--error) !important; background-color: #fdf3f2; }
+  button {
+    display: block; width: 100%; font: inherit; font-weight: 700; font-size: 17px; padding: 15px; border: 0; border-radius: 10px;
+    background: var(--accent); color: #fff; cursor: pointer;
+  }
+  button:disabled { opacity: .6; cursor: default; }
+  .hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  .err { color: var(--error); font-size: 14px; margin: 10px 0; min-height: 1em; white-space: pre-line; }
+  .progress { text-align: center; color: var(--muted); font-size: 14px; min-height: 1.5em; margin: 10px 0 0; }
+  .center { text-align: center; }
+  #loading { padding: 32px 16px; }
+  .hidden { display: none !important; }
+
+  .hello { font-size: 18px; font-weight: 700; margin: 0 0 6px; }
+  .intro p { margin: 0 0 8px; }
+  .how { list-style: none; margin: 10px 0 0; padding: 10px 12px; background: var(--accent-soft); border-radius: 10px; font-size: 14px; }
+  .how li { margin: 3px 0; }
+  .how b { display: inline-block; border-radius: 6px; padding: 0 8px; color: #fff; font-size: 13px; }
+  .how b.y { background: var(--ok); }
+  .how b.n { background: var(--ng); }
+  .warn { background: var(--warn-soft); border-radius: 10px; padding: 12px; font-size: 14px; margin-bottom: 14px; }
+
+  .item { padding: 14px 0; border-top: 1px solid #edf0f3; }
+  .item:first-of-type { border-top: 0; }
+  .item .head { font-size: 13px; font-weight: 700; color: var(--accent-dark); margin: 0; }
+  .item .text { margin: 2px 0 10px; }
+  .item.invalid .text { color: var(--error); }
+  .item.invalid .btns { border-radius: 10px; outline: 2px solid var(--error); outline-offset: 4px; }
+  .btns { display: flex; gap: 8px; }
+  .btns button { flex: 1; width: auto; font-size: 15px; padding: 12px 6px; border: 1px solid var(--line); background: #fff;
+                 color: var(--text); font-weight: 600; border-radius: 10px; line-height: 1.3; }
+  .btns button.na { flex: .8; }
+  .nw { display: inline-block; }
+  .btns button.on.yes { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .btns button.on.no { background: var(--ng); border-color: var(--ng); color: #fff; }
+  .btns button.on.na { background: #5f6b7a; border-color: #5f6b7a; color: #fff; }
+  .btns button.on::before { content: "✓ "; }
+
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.97); border-top: 1px solid var(--line);
+         padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px; justify-content: center; }
+  .bar .meter { flex: 1; max-width: 260px; height: 8px; background: #e3e8ee; border-radius: 99px; overflow: hidden; }
+  .bar .meter i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .2s; }
+  .bar span { font-size: 14px; font-weight: 700; white-space: nowrap; }
+  .bar button { width: auto; flex: none; font-size: 13px; padding: 7px 12px; background: #fff; color: var(--accent);
+                border: 1px solid var(--accent); }
+
+  #done .mark { width: 56px; height: 56px; border-radius: 50%; background: var(--ok); color: #fff;
+                font-size: 30px; line-height: 56px; margin: 0 auto 12px; }
+  #done .no { font-size: 20px; font-weight: 700; margin: 4px 0 12px; }
+  .copy h3 { font-size: 14px; color: var(--accent-dark); margin: 16px 0 4px; }
+  .copy .row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 8px 0;
+               border-top: 1px solid #edf0f3; font-size: 14px; }
+  .copy .row b { display: block; font-size: 12px; color: var(--muted); }
+  .ans { flex: none; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+  .ans.yes { background: var(--ok-soft); color: var(--ok); }
+  .ans.no { background: var(--ng-soft); color: var(--ng); }
+  .ans.na { background: #eceff1; color: var(--muted); }
+</style>
+</head>
+<body data-key="">
+<script>(function () {
+  var m = /[?&]id=([0-9a-f]{20})(?:&|#|$)/.exec(location.search);
+  document.body.setAttribute('data-key', m ? m[1] : 'invalid');
+})();</script>
+<header>
+  <h1>ご契約内容の確認</h1>
+  <p id="hdCompany"></p>
+</header>
+<main>
+  <div id="loading" class="center">読み込み中…</div>
+
+  <section id="message" class="hidden center">
+    <h2 id="msgTitle"></h2>
+    <p id="msgText"></p>
+  </section>
+
+  <form id="form" class="hidden" novalidate>
+    <section class="intro">
+      <p class="hello"><span id="custName"></span> 様</p>
+      <p>このたびはご契約いただき、ありがとうございます。ご契約の内容と、担当者からの説明について確認させてください（3分ほどで終わります）。</p>
+      <ul class="how">
+        <li>内容に間違いがなく、説明を受けている → <b class="y">はい</b></li>
+        <li>違う・説明がなかった・よくわからない → <b class="n">いいえ・わからない</b></li>
+      </ul>
+      <p class="hint">※担当の営業ではなく、お客様ご自身でご回答ください。<br>※「いいえ・わからない」があっても大丈夫です。あとでお電話でご説明します。</p>
+    </section>
+
+    <div id="warnDevice" class="warn hidden">
+      この端末は、営業担当者が使っている端末のようです。できるだけ<b>お客様ご自身のスマホ</b>でQRコードを読み取ってください。
+      お持ちでない場合は、このままご回答ください（あとでお電話でくわしく確認します）。
+    </div>
+
+    <div id="sections"></div>
+
+    <section>
+      <h2>担当者の対応について</h2>
+      <div class="item" id="it_pressure">
+        <p class="text">担当者から強引な勧誘をされたり、説明と違うと感じたりしたことはありましたか？</p>
+        <div class="btns" id="pressureBtns"></div>
+      </div>
+      <label for="note">わからないこと・気になること<span class="opt">任意</span></label>
+      <textarea id="note" rows="3" maxlength="1000"></textarea>
+    </section>
+
+    <section>
+      <h2>ご回答者</h2>
+      <label class="req" for="respondent">お名前</label>
+      <input id="respondent" maxlength="50" autocomplete="name" placeholder="例: 山田 一郎">
+      <div id="mailBox">
+        <label for="email">控えをメールで受け取る<span class="opt">任意</span></label>
+        <input id="email" type="email" inputmode="email" maxlength="100" autocomplete="email" placeholder="例: info@example.co.jp">
+      </div>
+    </section>
+
+    <p class="err" id="err"></p>
+    <button type="submit" id="submitBtn">回答を送信する</button>
+    <p class="progress" id="progress"></p>
+  </form>
+
+  <div id="done" class="hidden">
+    <section class="center">
+      <div class="mark">✓</div>
+      <h2 id="doneTitle">ご回答ありがとうございました</h2>
+      <p class="no" id="doneNo"></p>
+      <p id="doneCall">このあと弊社の確認担当から、確認のお電話をさしあげます（1〜2分ほど）。</p>
+      <p id="doneNg" class="hidden">「いいえ・わからない」と答えた項目は、お電話でくわしくご説明します。</p>
+      <p id="doneMail" class="hint"></p>
+    </section>
+    <section class="copy">
+      <h2>ご回答の控え</h2>
+      <p class="hint" style="margin-top:0">この画面はスクリーンショットで保存できます。</p>
+      <div id="copy"></div>
+    </section>
+  </div>
+</main>
+<div id="bar" class="bar hidden">
+  <div class="meter"><i id="meter"></i></div>
+  <span id="count"></span>
+  <button type="button" id="nextBtn">次へ</button>
+</div>
+
+<script>
+(function () {
+  var KEY = document.body.getAttribute('data-key') || '';
+  var K_DEVICE = 'maekaku_sales_device', K_DRAFT = 'maekaku_ans_' + KEY;
+  var LS = window.__storage || window.localStorage;
+  var YES = 'はい', NO = 'いいえ・わからない', NA = '該当しない';
+  var V = null;      // サーバーから受け取る内容
+  var FLAT = [];     // 項目（順番どおり）
+  var A = null;      // 回答
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function show(id) {
+    ['loading', 'message', 'form', 'done'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); });
+    $('bar').classList.toggle('hidden', id !== 'form');
+    window.scrollTo(0, 0);
+  }
+  function store(k, v) { try { if (v == null) LS.removeItem(k); else LS.setItem(k, v); } catch (e) {} }
+  function load(k) { try { return LS.getItem(k) || ''; } catch (e) { return ''; } }
+  /** Webアプリ（Apps Script の doPost）に問い合わせる。Google のログイン状態には左右されない */
+  var API_URL = "https://script.google.com/macros/s/AKfycbxbOeiPPOKnfyFOzvgyjGNwUeWJyg_smo7gevEmCbK2RL5374FX1VfPGlZo7p3c4Imk/exec";
+  function call(fn) {
+    var args = [].slice.call(arguments, 1);
+    return fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn: fn, args: args })
+    }).then(function (r) {
+      if (!r.ok) throw new Error('NetworkError (HTTP ' + r.status + ')');
+      return r.text();
+    }, function () {
+      throw new Error('NetworkError');
+    }).then(function (t) {
+      var res;
+      try { res = JSON.parse(t); } catch (e) { throw new Error('サーバーが混み合っています。少し待ってから、もう一度お試しください'); }
+      if (!res || !res.ok) throw new Error((res && res.error) || 'エラーが発生しました。もう一度お試しください');
+      return res.result;
+    });
+  }
+  function msg(e) {
+    var m = String(e && e.message || e || '').replace(/^(Exception|Error|ScriptError):\s*/, '');
+    if (/NetworkError|HTTP 0|Failed to fetch|Load failed|network/i.test(m)) {
+      return '通信できませんでした。電波の良い所で、もう一度「回答を送信する」を押してください（回答は残っています）';
+    }
+    return m || 'エラーが発生しました。もう一度お試しください';
+  }
+  function message(title, text) {
+    $('msgTitle').textContent = title;
+    $('msgText').textContent = text;
+    show('message');
+  }
+
+  /* ---------- 読み込み ---------- */
+  function start() {
+    call('customerLoad', KEY).then(function (v) {
+      V = v;
+      $('hdCompany').textContent = v.company || '';
+      if (v.state === 'answer') return initForm();
+      if (v.state === 'done') return showDone(v, false);
+      if (v.state === 'expired') return message('有効期限が切れています', 'このQRコードは有効期限が切れています。お手数ですが、担当者にお問い合わせください。');
+      message('確認ページが見つかりません', 'QRコードをもう一度読み取るか、担当者にお問い合わせください。');
+    }).catch(function (e) {
+      message('読み込めませんでした', msg(e));
+    });
+  }
+
+  /* ---------- 回答 ---------- */
+  function initForm() {
+    $('custName').textContent = V.customer;
+    $('warnDevice').classList.toggle('hidden', load(K_DEVICE) !== '1');
+    $('mailBox').classList.toggle('hidden', !V.mail);
+    FLAT = [];
+    V.sections.forEach(function (sec) { sec.items.forEach(function (it) { FLAT.push(it); }); });
+    var d = null;
+    try { d = JSON.parse(load(K_DRAFT) || 'null'); } catch (e) {}
+    A = d && Array.isArray(d.answers) && d.answers.length === FLAT.length ? d
+      : { answers: FLAT.map(function () { return ''; }), pressure: '', note: '', respondent: '', email: '' };
+
+    var box = $('sections');
+    var i = 0;
+    V.sections.forEach(function (sec) {
+      var s = el('section');
+      s.appendChild(el('h2', null, sec.title));
+      sec.items.forEach(function (it) {
+        s.appendChild(itemBox(i++, it));
+      });
+      box.appendChild(s);
+    });
+    var pb = $('pressureBtns');
+    [['なかった', 'yes'], ['あった', 'no']].forEach(function (o) {
+      var b = el('button', o[1], o[0]);
+      b.type = 'button'; b.dataset.v = o[0];
+      b.onclick = function () {
+        A.pressure = A.pressure === o[0] ? '' : o[0];
+        $('it_pressure').classList.remove('invalid');
+        paint(); save();
+      };
+      pb.appendChild(b);
+    });
+    $('note').value = A.note || '';
+    $('respondent').value = A.respondent || '';
+    $('email').value = A.email || '';
+    $('note').oninput = function () { A.note = this.value; save(); };
+    $('respondent').oninput = function () { A.respondent = this.value; this.classList.remove('invalid'); save(); };
+    $('email').oninput = function () { A.email = this.value; this.classList.remove('invalid'); save(); };
+    paint();
+    show('form');
+  }
+  function itemBox(i, it) {
+    var b = el('div', 'item');
+    b.id = 'it_' + i;
+    b.appendChild(el('p', 'head', it.head));
+    b.appendChild(el('p', 'text', it.text));
+    var btns = el('div', 'btns');
+    var opts = [[YES, 'yes'], [NO, 'no']];
+    if (it.na) opts.push([NA, 'na']);
+    opts.forEach(function (o) {
+      var x = el('button', o[1]);
+      // 「いいえ・わからない」は「・」のところで折り返す
+      o[0].replace('・', '・\n').split('\n').forEach(function (part) { x.appendChild(el('span', 'nw', part)); });
+      x.type = 'button'; x.dataset.v = o[0];
+      x.onclick = function () {
+        A.answers[i] = A.answers[i] === o[0] ? '' : o[0];   // もう一度押すと取り消し
+        b.classList.remove('invalid');
+        paint(); save();
+      };
+      btns.appendChild(x);
+    });
+    b.appendChild(btns);
+    return b;
+  }
+  function save() { store(K_DRAFT, JSON.stringify(A)); }
+  function paint() {
+    FLAT.forEach(function (it, i) {
+      [].forEach.call($('it_' + i).querySelectorAll('.btns button'), function (x) {
+        var on = A.answers[i] === x.dataset.v;
+        x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    });
+    [].forEach.call($('pressureBtns').children, function (x) {
+      var on = A.pressure === x.dataset.v;
+      x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var total = FLAT.length + 1;
+    var n = A.answers.filter(function (v) { return v; }).length + (A.pressure ? 1 : 0);
+    $('count').textContent = '回答 ' + n + ' / ' + total;
+    $('meter').style.width = Math.round(n / total * 100) + '%';
+    $('nextBtn').textContent = n === total ? '送信へ' : '次へ';
+  }
+  function firstEmpty() {
+    for (var i = 0; i < FLAT.length; i++) if (!A.answers[i]) return $('it_' + i);
+    if (!A.pressure) return $('it_pressure');
+    return null;
+  }
+  $('nextBtn').onclick = function () {
+    var t = firstEmpty() || $('submitBtn');
+    t.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  $('form').onsubmit = function (e) {
+    e.preventDefault();
+    var first = null, left = 0;
+    FLAT.forEach(function (it, i) {
+      if (!A.answers[i]) { left++; $('it_' + i).classList.add('invalid'); if (!first) first = $('it_' + i); }
+    });
+    if (!A.pressure) { left++; $('it_pressure').classList.add('invalid'); if (!first) first = $('it_pressure'); }
+    var errs = [];
+    if (left) errs.push('まだ答えていない項目が ' + left + ' 件あります（赤い枠の項目）');
+    if (!String(A.respondent || '').trim()) {
+      $('respondent').classList.add('invalid'); errs.push('ご回答者のお名前を入れてください');
+      if (!first) first = $('respondent');
+    }
+    var mail = String(A.email || '').trim();
+    if (V.mail && mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) {
+      $('email').classList.add('invalid'); errs.push('メールアドレスを正しく入れてください（控えが不要なら空欄のまま）');
+      if (!first) first = $('email');
+    }
+    if (errs.length) {
+      $('err').textContent = errs.join('\n');
+      first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    $('err').textContent = '';
+    $('submitBtn').disabled = true;
+    $('progress').textContent = '送信中…';
+    var data = { answers: A.answers, pressure: A.pressure, note: A.note, respondent: A.respondent,
+      email: V.mail ? mail : '', salesDevice: load(K_DEVICE) === '1' };
+    call('customerSubmit', KEY, data).then(function (v) {
+      store(K_DRAFT, null);
+      showDone(v, true);
+    }).catch(function (e2) {
+      $('err').textContent = msg(e2);
+    }).then(function () {
+      $('submitBtn').disabled = false;
+      $('progress').textContent = '';
+    });
+  };
+
+  /* ---------- 送信後（控え） ---------- */
+  function showDone(v, justNow) {
+    $('doneTitle').textContent = justNow ? 'ご回答ありがとうございました' : 'このご確認は回答済みです';
+    $('doneNo').textContent = '受付番号 ' + v.no;
+    var hasNg = v.answers.indexOf(NO) >= 0 || v.pressure === 'あった';
+    $('doneNg').classList.toggle('hidden', !hasNg);
+    $('doneCall').classList.toggle('hidden', !justNow);
+    $('doneMail').textContent = v.mailed === '送信済み' ? '控えをメールでお送りしました。'
+      : v.mailed === '送信できませんでした' ? '控えのメールを送れませんでした。この画面をスクリーンショットで保存してください。' : '';
+
+    var box = $('copy');
+    box.innerHTML = '';
+    var meta = el('p', 'hint', 'ご回答日時：' + v.answeredAt + '　ご回答者：' + v.respondent + ' 様');
+    meta.style.marginTop = '0';
+    box.appendChild(meta);
+    var i = 0;
+    v.sections.forEach(function (sec) {
+      box.appendChild(el('h3', null, sec.title));
+      sec.items.forEach(function (it) {
+        box.appendChild(row(it.head, it.text, v.answers[i++]));
+      });
+    });
+    box.appendChild(el('h3', null, '担当者の対応について'));
+    box.appendChild(row('強引な勧誘・説明と違う点', '担当者から強引な勧誘をされたり、説明と違うと感じたりしたこと', v.pressure,
+      v.pressure === 'なかった' ? 'yes' : 'no'));
+    if (v.note) box.appendChild(row('ご記入いただいた内容', v.note, ''));
+    show('done');
+  }
+  function row(head, text, ans, cls) {
+    var r = el('div', 'row');
+    var left = el('span');
+    left.appendChild(el('b', null, head));
+    left.appendChild(document.createTextNode(text));
+    r.appendChild(left);
+    if (ans) r.appendChild(el('span', 'ans ' + (cls || (ans === YES ? 'yes' : ans === NO ? 'no' : 'na')), ans));
+    return r;
+  }
+
+  if (/^[0-9a-f]{20}$/.test(KEY)) start();
+  else message('確認ページが見つかりません', 'QRコードをもう一度読み取るか、担当者にお問い合わせください。');
+})();
+</script>
+</body>
+</html>
