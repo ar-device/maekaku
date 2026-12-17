@@ -146,7 +146,7 @@
         <li>契約が終わったら「新しい前確をはじめる」で契約内容を入れる</li>
         <li>出てきたQRコードを、お客様<b>ご自身のスマホ</b>で読み取ってもらう</li>
         <li>お客様が回答（3分ほど）。営業は横で操作しない</li>
-        <li>「回答が届きました」と出たら終了。あとは責任者が確認の電話をします</li>
+        <li>「回答が届きました」と出たら終了。お客様には控えがメールで届きます。前確の電話が必要なとき（屋号のご高齢・オリコ・ソフトバンク10回線以上・「いいえ」があったときなど）だけ、責任者が電話します</li>
       </ol>
     </section>
     <button type="button" class="logout" id="logout">合言葉を入れ直す</button>
@@ -174,7 +174,7 @@
       <label class="req" for="tel">電話番号（確認の電話をかける番号）</label>
       <input id="tel" type="tel" inputmode="tel" maxlength="20" placeholder="例: 090-1234-5678" autocomplete="off">
       <label class="check"><input type="checkbox" id="elderly">
-        <span>ご高齢のお客様（目安70歳以上）<small>回答の内容にかかわらず、責任者がフル前確（電話）をします</small></span></label>
+        <span>ご高齢のお客様（目安70歳以上）<small>屋号のご契約でご高齢のときは、回答の内容にかかわらず責任者が前確の電話をします</small></span></label>
     </section>
 
     <section>
@@ -197,7 +197,7 @@
       <h2 class="qr-name" id="qrName"></h2>
       <p class="lead">お客様<b>ご自身のスマホ</b>のカメラで<br>読み取ってもらってください</p>
       <div class="qrbox" id="qrBox"></div>
-      <p class="hint">営業担当のスマホで回答しないでください。お客様がスマホをお持ちでないときは、ここで終わりにして責任者に連絡してください（フル前確になります）。</p>
+      <p class="hint">営業担当のスマホで回答しないでください。お客様がスマホをお持ちでないときは、ここで終わりにして責任者に連絡してください（電話で前確をします）。</p>
       <div class="state wait" id="qrState">お客様の回答を待っています…</div>
     </section>
     <section>
@@ -2928,7 +2928,12 @@ var qrcode = function() {
     var b = $('qrState');
     var hide = !!(s && (s.done || s.expired));
     $('qrBox').style.opacity = hide ? '.25' : '';
-    if (s && s.done) { b.className = 'state done'; b.textContent = '✓ お客様の回答が届きました。このあと責任者が確認の電話をします。'; return; }
+    if (s && s.done) {
+      b.className = 'state done';
+      b.textContent = s.call ? '✓ お客様の回答が届きました。このあと責任者が前確の電話をします。'
+        : '✓ お客様の回答が届きました。前確の電話はありません（これで完了です）。';
+      return;
+    }
     if (s && s.expired) { b.className = 'state gone'; b.textContent = 'このQRコードは期限切れです。新しい前確を作り直してください。'; return; }
     b.className = 'state wait'; b.textContent = 'お客様の回答を待っています…';
   }
