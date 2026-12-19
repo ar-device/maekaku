@@ -75,6 +75,16 @@
   .count .cname small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
   .count input { width: 76px; flex: none; text-align: right; padding: 8px 10px; }
   .count .cunit { flex: none; width: 2.2em; color: var(--muted); font-weight: 400; }
+  /* 1行ずつ入れる契約（Neobit） */
+  .lines { display: grid; gap: 10px; }
+  .lines.invalid { background: none !important; border-radius: 10px; outline: 2px solid var(--error); outline-offset: 4px; }
+  .line { border: 1px solid var(--line); border-radius: 10px; padding: 4px 12px 12px; background: #fafbfc; }
+  .line label { margin: 10px 0 4px; font-size: 13px; }
+  .linehead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px;
+              font-weight: 700; font-size: 14px; color: var(--accent-dark); }
+  .linedel { width: auto; flex: none; font-size: 12px; font-weight: 600; padding: 5px 10px; background: #fff;
+             color: var(--error); border: 1px solid var(--line); }
+  .addline { margin-top: 10px; font-size: 15px; padding: 11px; }
   .notice { background: var(--warn-soft); border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px;
             display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .notice button { width: auto; font-size: 13px; padding: 6px 10px; background: #fff; color: var(--text);
@@ -2691,6 +2701,25 @@ var qrcode = function() {
       sec.appendChild(h);
       p.fields.forEach(function (f) {
         var id = 'f_' + i + '_' + f.key;
+        if (f.type === 'lines') {
+          // 1行＝1つの契約（Neobit：SIMとタブレットなど、プラン・端末・料金がちがうものを行を分けて入れる）
+          sec.appendChild(el('span', 'label req', f.label));
+          if (f.hint) sec.appendChild(el('p', 'hint above', f.hint));
+          var lines = el('div', 'lines');
+          lines.id = id;
+          sec.appendChild(lines);
+          var add = el('button', 'sub addline', '＋ 行を追加');
+          add.type = 'button'; add.id = id + '_add';
+          add.onclick = function () {
+            var rows = linesOf(f.key);
+            if (rows.length >= (f.max || 10)) return;
+            rows.push({}); S.fields[f.key] = rows;
+            lines.classList.remove('invalid');
+            paintAll(); save();
+          };
+          sec.appendChild(add);
+          return;
+        }
         if (f.type === 'counts') {
           // 選択肢ごとに数を入れる（例：3年契約 2回線＋4年契約 1回線、DX 1件＋プロ 1件）
           sec.appendChild(el('span', 'label req', f.label));
@@ -2783,6 +2812,7 @@ var qrcode = function() {
       $('p_' + i).classList.toggle('hidden', !on);
       p.fields.forEach(function (f) {
         var x = $('f_' + i + '_' + f.key);
+        if (f.type === 'lines') { paintLines(f, x); return; }
         if (f.type === 'counts') {
           var m = countsOf(f.key);
           [].forEach.call(x.querySelectorAll('[data-count]'), function (n) { n.value = m[n.dataset.count] || ''; });
@@ -2816,21 +2846,74 @@ var qrcode = function() {
     var m = S.fields[key];
     return m && typeof m === 'object' ? m : {};
   }
+  /** lines の値（[{ プラン名, 対象端末, … }, …]）。まだないときは空の1行 */
+  function linesOf(key) {
+    var a = S.fields[key];
+    if (!Array.isArray(a) || !a.length) { a = [{}]; S.fields[key] = a; }
+    return a;
+  }
+  /** lines の行を描き直す（行ごとにプルダウン。選んだプラン・端末で、その行の下のプルダウンの選択肢が変わる） */
+  function paintLines(f, box) {
+    var rows = linesOf(f.key);
+    var multi = rows.length > 1;
+    box.innerHTML = '';
+    rows.forEach(function (r, ri) {
+      var card = el('div', 'line');
+      var head = el('div', 'linehead', multi ? (ri + 1) + '行目' : '');
+      if (multi) {
+        var del = el('button', 'linedel', '× この行を消す');
+        del.type = 'button';
+        del.onclick = function () { rows.splice(ri, 1); paintAll(); save(); };
+        head.appendChild(del);
+        card.appendChild(head);
+      }
+      f.cols.forEach(function (c) {
+        var sid = box.id + '_' + ri + '_' + c.key;
+        var lb = el('label', 'req', c.label);
+        lb.htmlFor = sid;
+        card.appendChild(lb);
+        var s = document.createElement('select');
+        s.id = sid;
+        var list = choices(c, r);
+        var cur = r[c.key] || '';
+        if (cur && !list.some(function (o) { return o.v === cur; })) { cur = ''; delete r[c.key]; }
+        s.add(new Option(list.length ? '選択してください' : '先に上の項目を選んでください', ''));
+        list.forEach(function (o) { s.add(new Option(o.label, o.v)); });
+        s.disabled = !list.length;
+        s.value = cur;
+        s.onchange = function () {
+          if (this.value) r[c.key] = this.value; else delete r[c.key];
+          box.classList.remove('invalid');
+          paintAll(); save();   // 選んだ値で、その行の下のプルダウンの選択肢が変わる
+        };
+        if (c.unit) {
+          var wrap = el('div', 'unit');
+          wrap.appendChild(s); wrap.appendChild(el('span', null, c.unit));
+          card.appendChild(wrap);
+        } else {
+          card.appendChild(s);
+        }
+      });
+      box.appendChild(card);
+    });
+    $(box.id + '_add').classList.toggle('hidden', rows.length >= (f.max || 10));
+  }
   function fieldLabel(p, key) {
     var f = p.fields.filter(function (x) { return x.key === key; })[0];
     return f ? f.label : key;
   }
   function yen(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-  /** プルダウンの選択肢（Code.gs の fieldChoices_ と同じ考え方。直すときは両方そろえる） */
-  function choices(f) {
+  /** プルダウンの選択肢（Code.gs の fieldChoices_ と同じ考え方。直すときは両方そろえる）。row は lines の1行 */
+  function choices(f, row) {
     if (f.options) return f.options.map(function (o) { return { v: o, label: o }; });
-    var plan = O.neobit.filter(function (p) { return p.plan === S.fields['Neobitプラン名']; })[0];
+    row = row || {};
+    var plan = O.neobit.filter(function (p) { return p.plan === row['プラン名']; })[0];
     if (f.source === 'neobitPlan') {
       return O.neobit.map(function (p) { return { v: p.plan, label: p.plan + (S.kind === '屋号' ? p.yago || '' : '') }; });
     }
     if (f.source === 'neobitDevice') return plan ? plan.devices.map(function (d) { return { v: d[0], label: d[0] }; }) : [];
     if (f.source === 'neobitPrice') {
-      var dev = plan && plan.devices.filter(function (d) { return d[0] === S.fields['Neobit対象端末']; })[0];
+      var dev = plan && plan.devices.filter(function (d) { return d[0] === row['対象端末']; })[0];
       return dev ? dev[1].map(function (n) { return { v: String(n), label: yen(n) + '円（税抜）/回線' }; }) : [];
     }
     return [];
@@ -2860,6 +2943,19 @@ var qrcode = function() {
       if (S.products.indexOf(p.key) < 0) return;
       p.fields.forEach(function (f) {
         if (f.type === 'fixed' || f.type === 'auto') return;
+        if (f.type === 'lines') {
+          // 何も選んでいない行は無視。途中まで選んだ行は、足りないプルダウンを赤くする
+          var rows = linesOf(f.key), used = 0;
+          rows.forEach(function (r, ri) {
+            if (!f.cols.some(function (c) { return r[c.key]; })) return;
+            used++;
+            f.cols.forEach(function (c) {
+              if (!r[c.key]) bad($('f_' + i + '_' + f.key + '_' + ri + '_' + c.key), p.key + (rows.length > 1 ? '（' + (ri + 1) + '行目）' : '') + 'の' + c.label);
+            });
+          });
+          if (!used) bad($('f_' + i + '_' + f.key), p.key + 'の' + f.label);
+          return;
+        }
         if (f.type === 'counts') {
           var m = countsOf(f.key);
           if (!f.options.some(function (o) { return Number(m[o]) > 0; })) bad($('f_' + i + '_' + f.key), p.key + 'の' + f.label);
